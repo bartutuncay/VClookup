@@ -27,12 +27,17 @@ function segmented(label, key, values, unit = "", note = "") {
 function inputs() {
   const field = (label, key, unit, min, max, step = 0.1) =>
     `<div class="label line"><label for="${key}Input">${label}</label><div class="value"><input type="number" data-number="${key}" id="${key}Input" min="${min}" max="${max}" step="${step}" value="${s[key]}">${unit}</div></div>`;
-  $("#inputs").innerHTML = `<div class="asidehead"><h2>${icon("SlidersHorizontal", 19)}Design inputs</h2>
+  $("#inputs").innerHTML = `<div class="asidehead"><h2>1. Feasibility check</h2>
     <button id="reset">${icon("RotateCcw", 15)}Reset</button></div>
     <div class="fields"><div class="field"><label for="fluid">Refrigerant</label><select id="fluid">${options(fluids, s.fluid)}</select></div>
     ${field("Source temperature", "source", "°C", -80, 150)}
     ${field("Sink temperature", "target", "°C", -75, 220)}
     <div class="modefield"><label for="regime">Cycle type</label><select id="regime">${options({ auto: "Automatic", sub: "Subcritical", trans: "Transcritical" }, s.regime)}</select></div>
+    <div id="feasibility">
+      <details><summary aria-live="polite"></summary><dl></dl></details>
+      <div role="alert"></div>
+    </div>
+    <h2 class="design-step">2. Cycle design</h2>
     <div id="pressureBox">
      <div class="pressure-head">High-side pressure ${info("High-side pressure", "Optimize COP at a fixed gas cooler outlet temperature. The search checks pressures above the fluid critical pressure in 0.1 bar steps. Enter absolute pressures.")}</div>
      <div class="toggle pressure-select"><button data-control="optimize">Maximize COP</button><button data-control="manual">Manual</button></div>
@@ -86,6 +91,29 @@ function syncInputs() {
   if (!available) s.reference = false;
   $("#reference").checked = s.reference;
 }
+function showFeasibility(result) {
+  const check = checkFeasibility(s),
+    m = fluidModel(s.fluid),
+    box = $("#feasibility"),
+    valid = !!result.c,
+    mode = check.trans ? "Transcritical" : "Subcritical";
+  box.classList.toggle("failed", !valid);
+  box.querySelector("summary").textContent =
+    (valid ? "Feasible" : check.ok ? "Cycle unavailable" : "Check inputs") + " · " + mode;
+  const rows = [
+    ["Evaporation", f(check.te, 1) + " °C"],
+    check.trans
+      ? ["Gas cooler outlet", f(check.outlet, 1) + " °C"]
+      : ["Condensation", f(check.tc, 1) + " °C"],
+    ["Fluid minimum", f(m.min) + " °C"],
+    ["Critical temperature", f(m.tc) + " °C"],
+    ["Critical pressure", f(m.pc, 3) + " bar"],
+  ];
+  box.querySelector("dl").innerHTML = rows.map(([name, value]) =>
+    `<dt>${name}</dt><dd>${value}</dd>`).join("");
+  box.querySelector('[role="alert"]').innerHTML = valid ? "" :
+    result.issues.map((issue) => `<p>${issue}</p>`).join("");
+}
 function metrics() {
   const c = r.c;
   const kpis = [
@@ -138,7 +166,7 @@ function draw() {
     trans = transcritical(s);
   $$(".tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
   const drawing = $("#drawing");
-  drawing.className = view;
+  drawing.className = c || view === "pt" ? view : "";
   let html = "",
     keys = "",
     survey = null;
@@ -269,6 +297,7 @@ function parts() {
 }
 function renderCycle() {
   r = evaluate(s);
+  showFeasibility(r);
   const trans = transcritical(s);
   $("h1").textContent = fluids[s.fluid] + " / " + (trans ? "Transcritical" : "Subcritical");
   $('[data-view="sensitivity"]').textContent = trans ? "Pressure sweep" : "Sink sweep";
@@ -278,7 +307,7 @@ function renderCycle() {
     $("#metrics").innerHTML = $("#statePanel").innerHTML = $("#details").innerHTML = "";
     $("#status").innerHTML = icon("CircleAlert", 16) + "Outside model";
     $("#status").classList.add("warn");
-    $("#notice").innerHTML = '<div class="notice">' + r.issues[0] + "</div>";
+    $("#notice").innerHTML = "";
     draw();
     return;
   }
@@ -341,6 +370,7 @@ function optimize() {
 }
 function rank() {
   ranking = compare(s, goal, autoLength);
+  showFeasibility(ranking.find((x) => x.s.fluid === s.fluid && x.s.bore === s.bore));
   const results = ranking.filter((x) => x.ok),
     best = results[0],
     outside = ranking.filter((x) => !x.c && x.s.bore === bores[0]);
@@ -354,7 +384,9 @@ function rank() {
  ${outside.length ? `<details open class="omitted"><summary>Outside the model · ${outside.length} fluids</summary>${outside.map((x) => `<p><b>${fluids[x.s.fluid]}</b> · ${x.issues[0]}</p>`).join("")}</details>` : ""}`;
 }
 function guide() {
-  $("#guide").innerHTML = `<h2>Cycle selection</h2>
+  $("#guide").innerHTML = `<h2>Feasibility check</h2>
+ <p>Select a refrigerant, source and sink. Expand the result under Cycle type to compare the calculated temperatures with fluid limits. The check runs before the pressure search. Feasible means the solver also found a valid cycle. Capacity, power and tube limits are assessed separately. Optimize checks each fluid independently.</p>
+ <h2>Cycle selection</h2>
  <p>VClookup solves a steady, single-stage vapor compression cycle with CoolProp HEOS (${CP.get_global_param_string("version")}). Pressures are absolute. The starting CO₂ case uses specified efficiencies and illustrative capacity and power limits.</p>
  <p>Source and sink are constant-temperature reservoirs. Evaporation occurs at source temperature minus source approach and superheat. The outlet of the high-side exchanger is at sink temperature plus sink approach.</p>
  <p>Automatic mode uses subcritical condensation if that outlet temperature plus the specified subcooling is at least 0.01 K below the critical temperature. Otherwise it selects transcritical operation. You can force either cycle. Evaporation must remain subcritical.</p>

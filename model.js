@@ -108,32 +108,48 @@ function transcritical(s) {
     (s.regime === "auto" && s.target + s.hot + s.sc >= fluidModel(s.fluid).tc - 0.01)
   );
 }
-function solve(s, pressure = s.pressure, screen = false) {
+// Check reservoir inputs before any property flashes or high-side pressure search.
+function checkFeasibility(s, pressure) {
   const m = fluidModel(s.fluid);
   const te = s.source - s.cold - s.sh,
     trans = transcritical(s),
     outlet = s.target + s.hot,
-    tc = trans ? null : outlet + s.sc;
-  requireState(te < m.tc - 0.01, "Evaporation must be below the critical temperature.");
-  if (trans)
-    requireState(
-      pressure > m.pc,
-      "High-side pressure must exceed " + m.pc.toFixed(3) + " bar absolute.",
-    );
-  requireState(
-    te > m.min + 0.001,
-    "Evaporation must be above " + m.min.toFixed(2) + " °C for this fluid.",
-  );
-  requireState(
-    trans || tc < m.tc - 0.01,
-    "Condensation must stay below the critical temperature (" +
-      m.tc.toFixed(2) +
-      " °C). Reduce the sink temperature or choose another fluid.",
-  );
-  requireState(
-    (trans || tc > te + 0.05) && s.target >= s.source,
-    "Set the sink at or above the source for heating.",
-  );
+    tc = trans ? null : outlet + s.sc,
+    start = Math.max(Math.round(s.pMin * 10), Math.floor(m.pc * 10) + 1),
+    end = Math.round(s.pMax * 10);
+  const issues = [];
+  // Round corrective limits inward to the next selectable 0.1 °C.
+  const below = (t) => ((Math.ceil(t * 10) - 1) / 10).toFixed(1);
+  const above = (t) => ((Math.floor(t * 10) + 1) / 10).toFixed(1);
+  if (s.target < s.source)
+    issues.push("Set the sink at or above the source for heating.");
+  else if (!trans && tc <= te + 0.05)
+    issues.push("Condensation must be more than 0.05 K above evaporation.");
+  if (te <= m.min + 0.001)
+    issues.push("Evaporation is below the fluid range. Raise the source to at least " +
+      above(m.min + 0.001 + s.cold + s.sh) + " °C.");
+  if (te >= m.tc - 0.01)
+    issues.push("Evaporation is too close to or above the critical point. Lower the source to " +
+      below(m.tc - 0.01 + s.cold + s.sh) + " °C or less.");
+  if (!trans && tc >= m.tc - 0.01)
+    issues.push("Condensation requires a sink at or below " +
+      below(m.tc - 0.01 - s.hot - s.sc) + " °C. Lower the sink or choose Automatic.");
+  if (trans && outlet > m.max)
+    issues.push("Gas cooler outlet exceeds the fluid model range. Lower the sink to " +
+      (Math.floor((m.max - s.hot) * 10) / 10).toFixed(1) + " °C or less.");
+  if (trans && pressure === undefined && s.pressureMode === "optimize") {
+    if (start >= end)
+      issues.push("Choose a pressure interval with at least two points above " +
+        m.pc.toFixed(3) + " bar absolute.");
+  } else if (trans && !((pressure ?? s.pressure) > m.pc)) {
+    issues.push("High-side pressure must exceed " + m.pc.toFixed(3) + " bar absolute.");
+  }
+  return { ok: !issues.length, issues, te, tc, outlet, trans, start, end };
+}
+function solve(s, pressure = s.pressure, screen = false) {
+  const m = fluidModel(s.fluid);
+  const { ok, issues, te, tc, outlet, trans } = checkFeasibility(s, pressure);
+  if (!ok) return { error: issues[0], issues };
   const g1 = sat(m, te, 1),
     f3 = trans ? null : sat(m, tc, 0),
     g2 = trans ? null : sat(m, tc, 1);
@@ -290,7 +306,7 @@ function evaluate(s, base = null) {
   if (!base && transcritical(s) && s.pressureMode === "optimize")
     return bestPressure(s, pressureScan(s));
   base ??= attempt(s);
-  if (base.error) return { s, c: null, ok: false, issues: [base.error] };
+  if (base.error) return { s, c: null, ok: false, issues: base.issues ?? [base.error] };
   const c = size(s, base),
     issues = [];
   if (c.heat < s.demand) issues.push("Below capacity");
@@ -395,19 +411,9 @@ function paths(m, c) {
 // scan can be reused when comparing all four compressor sizes.
 const pressureCache = new Map();
 function pressureScan(s) {
-  const m = fluidModel(s.fluid);
-  const start = Math.max(Math.round(s.pMin * 10), Math.floor(m.pc * 10) + 1),
-    end = Math.round(s.pMax * 10);
-  if (start >= end)
-    return {
-      error: "Choose a pressure interval with at least two points above " + m.pc.toFixed(3) + " bar.",
-    };
-  if (
-    s.source - s.cold - s.sh >= m.tc - 0.01 ||
-    s.source - s.cold - s.sh <= m.min + 0.001 ||
-    s.target < s.source
-  )
-    return attempt(s, start / 10);
+  // The pressure sweep also calls this when the design uses manual pressure.
+  const { ok, issues, start, end } = checkFeasibility({ ...s, pressureMode: "optimize" });
+  if (!ok) return { error: issues[0], issues };
   const key = [
     s.fluid,
     s.source,

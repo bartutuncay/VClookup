@@ -1,6 +1,16 @@
 # VClookup engineering guide
 
-[README](../README.md) · [GitHub Pages setup](github-pages.md)
+[README](../README.md)
+
+## Check feasibility first
+
+Select the refrigerant, source and sink temperatures, and cycle type. Expand the result under **Cycle type** to see the refrigerant temperatures and critical properties. The check updates when you change inputs, including the approaches, superheat and subcooling in **Cycle settings**.
+
+Before solving, VClookup checks that the sink is at least as warm as the source. Evaporation must be more than 0.001 K above the higher of the triple point and the model minimum, and more than 0.01 K below the critical temperature. Subcritical condensation must also stay more than 0.01 K below the critical temperature. In transcritical mode the gas cooler outlet must be within the fluid model range. Manual pressure must exceed critical pressure, and a search needs at least two pressure samples above it.
+
+For example, force **Subcritical** with the default CO₂ inputs. The required 39 °C condensation temperature exceeds the 30.98 °C critical temperature. Lower the sink to 26.9 °C or below to clear this check, or restore **Automatic** to use a gas cooler.
+
+**Feasible** means a cycle also passed the property and compressor checks. Capacity, power and optional tube limits are separate design tests. **Optimize** checks every refrigerant independently, even if the selected one fails. These calculations do not establish safe operating limits for equipment.
 
 ## Reproduce the default case
 

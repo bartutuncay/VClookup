@@ -1335,10 +1335,44 @@ aside {
   align-items: center;
   gap: 6px;
 }
+#feasibility,
+.design-step {
+  grid-column: 1 / -1;
+}
+#feasibility {
+  font-size: 12.5px;
+  margin-top: 9px;
+}
+#feasibility.failed summary,
+#feasibility p {
+  color: #994610;
+}
+#feasibility p {
+  margin: 5px 0 0;
+  line-height: 1.45;
+}
+#feasibility dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 8px 0 0;
+  gap: 4px;
+  color: var(--muted);
+}
+#feasibility dd {
+  text-align: right;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.design-step {
+  margin: 12px 0 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 #pressureBox {
-  padding: 12px 0;
-  border-block: 1px solid var(--line);
-  margin: 14px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
 }
 .pressure-select {
   margin: 8px 0;
