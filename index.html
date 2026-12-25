@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore heat pump cycles at steady state. Compare compressor sizes, refrigerants, power, efficiency and heat exchanger performance."
+    />
+    <title>VClookup · Vapor compression analysis</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="data.js"></script>
+    <script defer src="icons.js"></script>
+    <script defer src="model.js"></script>
+    <script defer src="charts.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body class="loading">
+    <div id="loading" role="status">Loading the CoolProp property engine…</div>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#simulator"><img src="assets/mark.svg" alt="" />VClookup</a>
+        <nav aria-label="Workspace">
+          <a href="#simulator"><i data-icon="PanelsTopLeft"></i>Cycle analysis</a>
+          <a href="#optimize"><i data-icon="ChartNoAxesCombined"></i>Optimize</a>
+          <a href="#guide"><i data-icon="BookOpen"></i>Model guide</a>
+        </nav>
+        <button class="primary" id="export"><i data-icon="Download"></i>Export CSV</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="title">
+        <h1>Vapor compression analysis</h1>
+        <div class="summary">
+          <span id="status"></span
+          ><a class="primary" href="#optimize">Compare designs <i data-icon="ArrowRight"></i></a>
+        </div>
+      </div>
+      <div class="workspace">
+        <aside class="card" id="inputs"></aside>
+        <section id="simulation">
+          <div id="metrics" aria-live="polite"></div>
+          <section class="card" id="cycle">
+            <div class="panelhead">
+              <h2>Cycle plots</h2>
+              <div class="toggle tabs">
+                <button data-view="both">Both</button>
+                <button data-view="ph">P–h</button>
+                <button data-view="ts">T–s</button>
+                <button data-view="pt">Phase map</button>
+                <button data-view="diagram">Schematic</button>
+                <button data-view="sensitivity">Sensitivity</button>
+              </div>
+              <button class="square" id="expand" aria-label="Expand cycle" title="Expand cycle">
+                <i data-icon="Maximize2"></i>
+              </button>
+            </div>
+            <div id="drawing"></div>
+            <div class="cyclefoot"></div>
+          </section>
+          <div id="notice"></div>
+          <section id="statePanel" class="card"></section>
+          <div id="details"></div>
+        </section>
+        <section id="optimize"></section>
+        <article id="guide" class="card"></article>
+      </div>
+      <footer>VClookup <span>Educational model · For preliminary design studies</span></footer>
+    </main>
+    <dialog aria-labelledby="dialog-title"><div id="content"></div></dialog>
+    <noscript>Enable JavaScript to run the heat pump model locally.</noscript>
+  </body>
+</html>
