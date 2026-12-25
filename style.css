@@ -107,9 +107,6 @@ footer,
   letter-spacing: -1px;
   gap: 10px;
 }
-.brand img {
-  width: 31px;
-}
 nav {
   gap: 34px;
   height: 100%;
@@ -937,9 +934,6 @@ dialog::backdrop {
   .brand {
     font-size: 20px;
   }
-  .brand img {
-    width: 32px;
-  }
   nav {
     gap: 6px;
   }
@@ -1294,9 +1288,6 @@ body {
 }
 .brand {
   font-size: 21px;
-}
-.brand img {
-  width: 27px;
 }
 .title {
   margin: 13px 0;
