@@ -29,10 +29,16 @@ function inputs() {
     `<div class="label line"><label for="${key}Input">${label}</label><div class="value"><input type="number" data-number="${key}" id="${key}Input" min="${min}" max="${max}" step="${step}" value="${s[key]}">${unit}</div></div>`;
   $("#inputs").innerHTML = `<div class="asidehead"><h2>1. Feasibility check</h2>
     <button id="reset">${icon("RotateCcw", 15)}Reset</button></div>
-    <div class="fields"><div class="field"><label for="fluid">Refrigerant</label><select id="fluid">${options(fluids, s.fluid)}</select></div>
+    <div class="fields">
     ${field("Source temperature", "source", "°C", -80, 150)}
     ${field("Sink temperature", "target", "°C", -75, 220)}
     <div class="modefield"><label for="regime">Cycle type</label><select id="regime">${options({ auto: "Automatic", sub: "Subcritical", trans: "Transcritical" }, s.regime)}</select></div>
+    <div class="field fluid-field">
+      <div class="label"><label for="fluid">Refrigerant</label>
+        <button id="fluid-list" aria-haspopup="dialog" title="Review all refrigerants"><span id="fluid-count"></span>${icon("ChevronRight", 14)}</button>
+      </div>
+      <select id="fluid" aria-describedby="fluid-count"></select>
+    </div>
     <div id="feasibility">
       <details><summary aria-live="polite"></summary><dl></dl></details>
       <div role="alert"></div>
@@ -91,7 +97,89 @@ function syncInputs() {
   if (!available) s.reference = false;
   $("#reference").checked = s.reference;
 }
+const fluidNames = Object.keys(fluids).sort((a, b) =>
+  fluids[a].localeCompare(fluids[b], "en", { numeric: true }));
+let screeningKey, screening = new Map(), screenTimer;
+
+function screenRefrigerants(selected) {
+  clearTimeout(screenTimer);
+  const key = [s.source, s.target, s.regime, s.cold, s.hot, s.sh, s.sc, s.compressor,
+    s.isentropic, s.volumetric, s.pressureMode, s.pressure, s.pMin, s.pMax].join("/");
+  if (key !== screeningKey) {
+    screeningKey = key;
+    screening.clear();
+  }
+  // Reuse completed solves, ignoring capacity, power and tube exclusions.
+  for (const x of page === "optimize" ? ranking : [selected]) {
+    if (x.s.bore === s.bore)
+      screening.set(x.s.fluid, { trans: transcritical(x.s), error: x.c ? null : x.issues[0] });
+  }
+  const pending = fluidNames.filter((fluid) => !screening.has(fluid))
+    .map((fluid) => ({ fluid, test: screenFluid({ ...s, fluid }) }));
+  renderFluidMenu();
+  // Interleave fluids so one long pressure search never holds up the others.
+  function advance() {
+    const deadline = performance.now() + 18;
+    const before = screening.size;
+    do {
+      const item = pending.shift();
+      const step = item.test.next();
+      if (step.done) screening.set(item.fluid, step.value);
+      else pending.push(item);
+    } while (pending.length && performance.now() < deadline);
+    if (screening.size !== before) renderFluidMenu();
+    if (pending.length) screenTimer = setTimeout(advance, 0);
+  }
+  if (pending.length) screenTimer = setTimeout(advance, 0);
+}
+function renderFluidMenu() {
+  const groups = { "Feasible · Subcritical": [], "Feasible · Transcritical": [],
+    "Unavailable": [], "Checking": [] };
+  for (const fluid of fluidNames) {
+    const entry = screening.get(fluid);
+    const group = !entry ? "Checking" : entry.error ? "Unavailable" :
+      entry.trans ? "Feasible · Transcritical" : "Feasible · Subcritical";
+    groups[group].push(fluid);
+  }
+  const total = fluidNames.length, remaining = total - screening.size;
+  const count = screening.size - groups.Unavailable.length;
+  const summary = remaining ? count + " feasible · " + remaining + " pending" :
+    count + " of " + total + " feasible";
+  $("#fluid-count").textContent = summary;
+  const select = $("#fluid");
+  // Keep the keyboard position stable while the native menu is open.
+  if (document.activeElement === select && select.options.length) {
+    select.onblur = () => {
+      select.onblur = null;
+      renderFluidMenu();
+    };
+  } else {
+    select.innerHTML = Object.entries(groups).filter(([, keys]) => keys.length)
+      .map(([label, keys]) => `<optgroup label="${label}">${options(
+        Object.fromEntries(keys.map((key) => [key, fluids[key]])), s.fluid)}</optgroup>`).join("");
+  }
+  if ($("dialog[open] #fluid-review")) updateFluidReview();
+}
+function reviewFluids() {
+  const pressure = s.pressureMode === "manual" ? s.pressure : s.pMin + "–" + s.pMax;
+  modal("Refrigerant feasibility",
+    `${s.source} °C source → ${s.target} °C sink${s.regime === "sub" ? "" : " · Transcritical pressure " + pressure + " bar abs."}`,
+    `<p class="small">Choose a refrigerant to inspect its cycle. Capacity, power and tube limits are checked separately.</p>
+    <div id="fluid-review">${fluidNames.map((key) =>
+      `<button data-fluid="${key}" aria-pressed="${key === s.fluid}"><span>${fluids[key]}</span><span></span></button>`
+    ).join("")}</div>`);
+  updateFluidReview();
+}
+function updateFluidReview() {
+  for (const button of $$("#fluid-review button")) {
+    const entry = screening.get(button.dataset.fluid);
+    button.classList.toggle("unavailable", !!entry?.error);
+    button.lastElementChild.textContent = !entry ? "Checking…" : entry.error ||
+      (entry.trans ? "Feasible · Transcritical" : "Feasible · Subcritical");
+  }
+}
 function showFeasibility(result) {
+  screenRefrigerants(result);
   const check = checkFeasibility(s),
     m = fluidModel(s.fluid),
     box = $("#feasibility"),
@@ -385,7 +473,7 @@ function rank() {
 }
 function guide() {
   $("#guide").innerHTML = `<h2>Feasibility check</h2>
- <p>Select a refrigerant, source and sink. Expand the result under Cycle type to compare the calculated temperatures with fluid limits. The check runs before the pressure search. Feasible means the solver also found a valid cycle. Capacity, power and tube limits are assessed separately. Optimize checks each fluid independently.</p>
+ <p>Set the source, sink and cycle type first. Open the count beside Refrigerant to see which fluids work and why others are excluded. The menu groups feasible fluids by cycle type. Expand the selected result to compare temperatures with fluid limits. Feasible means the model found a valid cycle with the current settings. Capacity, power and tube limits are assessed separately.</p>
  <h2>Cycle selection</h2>
  <p>VClookup solves a steady, single-stage vapor compression cycle with CoolProp HEOS (${CP.get_global_param_string("version")}). Pressures are absolute. The starting CO₂ case uses specified efficiencies and illustrative capacity and power limits.</p>
  <p>Source and sink are constant-temperature reservoirs. Evaporation occurs at source temperature minus source approach and superheat. The outlet of the high-side exchanger is at sink temperature plus sink approach.</p>
@@ -410,6 +498,8 @@ function refresh() {
   if (page === "optimize") optimize();
 }
 function route() {
+  clearTimeout(screenTimer);
+  if ($("dialog").open) $("dialog").close();
   page = location.hash === "#optimize" ? "optimize" : location.hash === "#guide" ? "guide" : "simulator";
   document.body.dataset.page = page;
   $("h1").textContent = {
@@ -627,11 +717,7 @@ document.addEventListener("change", (e) => {
     s[number] = readNum(el);
     refresh();
   }
-  if (el.id === "fluid") {
-    s.fluid = el.value;
-    probeT = null;
-    refresh();
-  }
+  if (el.id === "fluid") selectFluid(el.value);
   if (el.id === "goal") {
     goal = el.value;
     rank();
@@ -641,6 +727,11 @@ document.addEventListener("change", (e) => {
     rank();
   }
 });
+function selectFluid(fluid) {
+  s.fluid = fluid;
+  probeT = null;
+  refresh();
+}
 document.addEventListener("click", (e) => {
   if (e.target.hasAttribute("data-probe-start")) {
     const { probeStart, probeEnd } = e.target.dataset;
@@ -654,6 +745,11 @@ document.addEventListener("click", (e) => {
   const el = e.target.closest("button,[data-part],[data-state]");
   if (!el) return;
   const d = el.dataset;
+  if (el.id === "fluid-list") reviewFluids();
+  if (d.fluid) {
+    $("dialog").close();
+    selectFluid(d.fluid);
+  }
   if (d.control) {
     if (d.control === "manual" && s.pressureMode !== "manual" && page === "simulator" && r.c?.trans)
       s.pressure = +r.c.high.toFixed(1);

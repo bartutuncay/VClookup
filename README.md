@@ -1,6 +1,6 @@
 # VClookup
 
-VClookup is a browser-based tool for comparing single-stage vapor compression heat pumps. Choose a refrigerant and operating temperatures, inspect the cycle on pressure–enthalpy and temperature–entropy diagrams, and find the high-side pressure that maximizes heating COP.
+VClookup is a browser-based tool for comparing single-stage vapor compression heat pumps. Enter source and sink temperatures to find feasible refrigerants, inspect the cycle on pressure–enthalpy and temperature–entropy diagrams, and find the high-side pressure that maximizes heating COP.
 
 [Open VClookup on GitHub Pages](https://bartutuncay.github.io/VClookup/) · [Engineering guide](docs/engineering.md)
 
@@ -8,7 +8,7 @@ VClookup is a browser-based tool for comparing single-stage vapor compression he
 
 ## Try the CO₂ example
 
-1. Open **Cycle analysis** and select **Reset**. In **Feasibility check**, expand **Feasible · Transcritical**. The 10 °C source and 35 °C sink give 3 °C evaporation and a 38 °C gas cooler outlet.
+1. Open **Cycle analysis** and select **Reset**. With a 10 °C source and 35 °C sink, open **20 of 20 feasible** beside **Refrigerant**. CO₂ uses a transcritical cycle. The other 19 fluids use subcritical cycles. Choose CO₂ and expand **Feasible · Transcritical** to see the 3 °C evaporation temperature and 38 °C gas cooler outlet.
 2. With **Maximize COP** selected, the model should report **95.0 bar absolute** and a **heating COP of 3.420**. Open **Pressure sweep** to see the peak and the range that meets the design limits.
 3. Reduce **Max. power** from 25 to 18 kW. Observe how the selected pressure changes when compressor power limits the design.
 4. Open **Optimize** to compare 20 refrigerants and four cylinder bores. Select **View** to inspect a candidate or **Export CSV** to save the comparison.

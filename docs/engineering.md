@@ -4,7 +4,11 @@
 
 ## Check feasibility first
 
-Select the refrigerant, source and sink temperatures, and cycle type. Expand the result under **Cycle type** to see the refrigerant temperatures and critical properties. The check updates when you change inputs, including the approaches, superheat and subcooling in **Cycle settings**.
+Set the source and sink temperatures and cycle type. The count beside **Refrigerant** updates as VClookup checks all 20 fluids. Open it to review the cycle type or reason for exclusion for each fluid. Choose a row to inspect that refrigerant. The dropdown also groups the choices by feasibility and cycle type. Unavailable fluids remain selectable for diagnosis, and changing temperatures keeps the current selection.
+
+The check uses the current approaches, superheat, subcooling, compressor model and pressure settings. For a transcritical pressure search, one valid cycle is enough to list the fluid as feasible. Before ruling it out, the solver checks the entire eligible 0.1 bar grid. Choosing the fluid runs the full COP optimization. In manual mode only the specified pressure is tested.
+
+Expand the result below **Refrigerant** to see the selected fluid’s calculated temperatures and critical properties.
 
 Before solving, VClookup checks that the sink is at least as warm as the source. Evaporation must be more than 0.001 K above the higher of the triple point and the model minimum, and more than 0.01 K below the critical temperature. Subcritical condensation must also stay more than 0.01 K below the critical temperature. In transcritical mode the gas cooler outlet must be within the fluid model range. Manual pressure must exceed critical pressure, and a search needs at least two pressure samples above it.
 

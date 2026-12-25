@@ -317,6 +317,26 @@ function evaluate(s, base = null) {
   }
   return { s, c, issues, ok: !issues.length };
 }
+const noGasCoolerCycle =
+  "No valid gas cooler cycle in this pressure interval. Check the outlet temperature, lift and pressure bounds.";
+
+// A single valid cycle establishes feasibility. Only the selected design needs
+// the COP optimum. Yield between pressure trials to keep the controls usable.
+function* screenFluid(s) {
+  const { ok, issues, trans, start, end } = checkFeasibility(s);
+  if (!ok) return { trans, error: issues[0] };
+  if (!trans || s.pressureMode === "manual") return { trans, error: attempt(s).error };
+  // Try the midpoint and upper bound first, then exhaust the same 0.1 bar
+  // grid as pressureScan before excluding a fluid.
+  const mid = Math.floor((start + end) / 2);
+  if (!attempt(s, mid / 10).error) return { trans };
+  for (let tick = end; tick >= start; tick--) {
+    if (tick === mid) continue;
+    yield;
+    if (!attempt(s, tick / 10).error) return { trans };
+  }
+  return { trans, error: noGasCoolerCycle };
+}
 function compare(s, goal, autoLength) {
   const results = Object.keys(fluids).flatMap((fluid) => {
     const trial = { ...s, fluid },
@@ -436,10 +456,7 @@ function pressureScan(s) {
   }
   const scan = rows.length
     ? { rows, start: start / 10, end: end / 10 }
-    : {
-        error:
-          "No valid gas cooler cycle in this pressure interval. Check the outlet temperature, lift and pressure bounds.",
-      };
+    : { error: noGasCoolerCycle };
   if (pressureCache.size >= 30) pressureCache.delete(pressureCache.keys().next().value);
   pressureCache.set(key, scan);
   return scan;

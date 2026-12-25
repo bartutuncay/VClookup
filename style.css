@@ -1335,6 +1335,56 @@ aside {
   align-items: center;
   gap: 6px;
 }
+.fluid-field .label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+.fluid-field {
+  margin-top: 10px;
+}
+.fields > .line:first-child {
+  margin-top: 0;
+}
+#fluid-list {
+  font-size: 12px;
+  color: var(--green);
+  gap: 1px;
+  text-align: right;
+}
+#fluid-list:hover {
+  text-decoration: underline;
+}
+dialog:has(#fluid-review) {
+  width: min(92vw, 620px);
+}
+#fluid-review button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 40% 1fr;
+  padding: 7px;
+  font-size: 13px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+#fluid-review button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+}
+#fluid-review span:last-child {
+  color: var(--green);
+  font-size: 12px;
+}
+#fluid-review .unavailable span:last-child {
+  font-weight: 450;
+  color: #994610;
+}
+@media (max-width: 520px) {
+  #fluid-review button {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
 #feasibility,
 .design-step {
   grid-column: 1 / -1;
